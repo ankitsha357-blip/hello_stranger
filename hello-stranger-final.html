@@ -1,1 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hello Stranger</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ min-height:100vh;
+ background:radial-gradient(ellipse at 90% 85%,#7020d8,transparent 42%),
+ radial-gradient(ellipse at 5% 5%,#321078,transparent 35%),#08070c;
+ color:white;font-family:Arial,sans-serif;padding:25px 20px;
+}
+.page{display:none;max-width:420px;margin:auto}
+.page.active{display:block}
+.login{text-align:center;padding-top:16vh}
+h1{font-size:36px;margin-bottom:15px}
+h2{font-size:29px;margin:35px 0 12px}
+.purple{color:#bd69ff}
+.subtitle{color:#aaa;line-height:1.6;margin:20px 0 35px}
+button{
+ width:100%;padding:16px;margin:9px 0;border-radius:40px;
+ font-size:16px;font-weight:bold;cursor:pointer;border:none;
+}
+.white{background:white;color:#17101e}
+.outline{background:transparent;color:white;border:1px solid #ad55ff}
+.guest{background:#29163c;color:#d9b4ff;border:1px solid #63318b}
+input{
+ width:100%;padding:16px;margin:10px 0;border-radius:12px;
+ border:1px solid #63318b;background:#191521;color:white;font-size:16px;
+}
+.note{font-size:13px;color:#aaa;margin-top:18px;line-height:1.5}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:25px}
+.option{
+ padding:18px 8px;background:#191521;border:1px solid #352641;
+ border-radius:14px;text-align:center;cursor:pointer;color:white;
+}
+.option.selected{background:#43205f;border:1px solid #c477ff}
+#status{color:#d9b4ff;font-size:14px;margin:12px 0;text-align:center}
+</style>
+</head>
+<body>
+
+<section id="login" class="page active login">
+<h1>Hello <span class="purple">Stranger</span></h1>
+<p class="subtitle">New faces. New friendships.<br>Your next connection starts here.</p>
+<button class="white" id="googleBtn">Continue with Google</button>
+<button class="outline" id="phoneBtn">Continue with Phone Number</button>
+<button class="guest" id="guestBtn">Continue as Guest →</button>
+<p class="note">By continuing, you agree to our Terms of Service and Privacy Policy.</p>
+</section>
+
+<section id="phonePage" class="page">
+<h2>Phone <span class="purple">Login</span></h2>
+<p class="subtitle">Enter your phone number with country code.</p>
+<input id="phoneInput" type="tel" placeholder="+91XXXXXXXXXX">
+<div id="recaptcha-container"></div>
+<button class="white" id="sendOtpBtn">Send OTP</button>
+<input id="otpInput" placeholder="Enter OTP" hidden>
+<button class="outline" id="verifyOtpBtn" hidden>Verify OTP</button>
+<button class="guest" id="backBtn">Back</button>
+</section>
+
+<section id="interests" class="page">
+<h2>Choose Your <span class="purple">Interests</span></h2>
+<p class="subtitle">Explore hobbies and shared interests.</p>
+<div class="options">
+<div class="option">💬 Deep Chats</div>
+<div class="option">🎮 Gaming</div>
+<div class="option">🎵 Music</div>
+<div class="option">🎬 Movies</div>
+<div class="option">📸 Photography</div>
+<div class="option">⚽ Sports</div>
+<div class="option">✈️ Travelling</div>
+<div class="option">🎨 Art</div>
+<div class="option">💻 Technology</div>
+<div class="option">📚 Reading</div>
+<div class="option">🍳 Cooking</div>
+<div class="option">🐾 Animals</div>
+</div>
+<button class="white" id="saveBtn">Save & Continue →</button>
+</section>
+
+<section id="home" class="page">
+<h1>Hello <span class="purple">Stranger</span>!</h1>
+<p class="subtitle">Welcome to your friendship community.</p>
+<p id="userInfo"></p>
+<button class="outline" id="logoutBtn">Log Out</button>
+</section>
+
+<p id="status"></p>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+
+import {
+ getAuth,GoogleAuthProvider,signInWithPopup,
+ signInAnonymously,signInWithPhoneNumber,
+ RecaptchaVerifier,onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+const firebaseConfig={
+ apiKey:"AIzaSyAfAajZJfQKyPJ3kCb_BbjDA6pM6vne8CI",
+ authDomain:"hello-stranger-55a07.firebaseapp.com",
+ projectId:"hello-stranger-55a07",
+ storageBucket:"hello-stranger-55a07.firebasestorage.app",
+ messagingSenderId:"168110508165",
+ appId:"1:168110508165:web:823020e6f2b65202c141ec",
+ measurementId:"G-CHRN85DZZ3"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const provider=new GoogleAuthProvider();
+const status=document.getElementById("status");
+
+function showPage(id){
+ document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+}
+function message(t){status.textContent=t;}
+
+document.getElementById("googleBtn").onclick=async()=>{
+ try{
+  message("Opening Google Login...");
+  await signInWithPopup(auth,provider);
+ }catch(e){message(e.message);}
+};
+
+document.getElementById("guestBtn").onclick=async()=>{
+ try{
+  message("Creating guest account...");
+  await signInAnonymously(auth);
+ }catch(e){message(e.message);}
+};
+
+document.getElementById("phoneBtn").onclick=()=>{
+ showPage("phonePage");message("");
+};
+document.getElementById("backBtn").onclick=()=>showPage("login");
+
+let confirmationResult=null;
+let recaptchaVerifier=null;
+
+document.getElementById("sendOtpBtn").onclick=async()=>{
+ try{
+  const phone=document.getElementById("phoneInput").value.trim();
+  if(!/^\+[1-9]\d{7,14}$/.test(phone)){
+   message("Enter a valid number with country code.");
+   return;
+  }
+  if(!recaptchaVerifier){
+   recaptchaVerifier=new RecaptchaVerifier(auth,"recaptcha-container",{});
+  }
+  message("Sending OTP...");
+  confirmationResult=await signInWithPhoneNumber(auth,phone,recaptchaVerifier);
+  document.getElementById("otpInput").hidden=false;
+  document.getElementById("verifyOtpBtn").hidden=false;
+  message("OTP sent. Check your phone.");
+ }catch(e){
+  message(e.message);
+  if(recaptchaVerifier){recaptchaVerifier.clear();recaptchaVerifier=null;}
+ }
+};
+
+document.getElementById("verifyOtpBtn").onclick=async()=>{
+ try{
+  await confirmationResult.confirm(document.getElementById("otpInput").value.trim());
+ }catch(e){message("Verification failed: "+e.message);}
+};
+
+document.querySelectorAll(".option").forEach(option=>{
+ option.onclick=()=>option.classList.toggle("selected");
+});
+
+document.getElementById("saveBtn").onclick=()=>{
+ const selected=[...document.querySelectorAll(".option.selected")].map(x=>x.textContent);
+ if(!selected.length){message("Select at least one interest.");return;}
+ localStorage.setItem("helloStrangerInterests",JSON.stringify(selected));
+ showPage("home");
+ message("Interests saved on this device.");
+};
+
+document.getElementById("logoutBtn").onclick=async()=>{
+ await signOut(auth);
+};
+
+onAuthStateChanged(auth,user=>{
+ if(user){
+  showPage("interests");
+  document.getElementById("userInfo").textContent=
+   user.isAnonymous?"Guest account":(user.email||"Signed in");
+ }else{
+  showPage("login");
+ }
+});
+</script>
+</body>
+</html>
 index.html 
